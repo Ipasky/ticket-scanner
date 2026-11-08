@@ -23,7 +23,7 @@ Take a photo of a receipt and the app extracts the shop, date, total, line items
 
 It is built for **one person** and runs on your own computer or home server. Your photos and transactions stay on your machine, in two SQLite files.
 
-> **Note:** the interface is in Spanish, with an English translation (ES / EN button). Bank statement parsing is tuned for Spanish banks (Santander in particular).
+> **Note:** the interface is in Spanish, with an English translation (ES / EN button). Bank statement parsing is tuned for Spanish banks.
 
 ## Contents
 
@@ -289,13 +289,13 @@ BANCO_PAIS=ES
 ### Good to know
 - Consent lasts as long as your bank allows, at most 180 days. When it expires, click **Renovar el permiso** (renew).
 - Banks limit automatic access to about 4 times a day. The app syncs every 6 hours and, if the bank pushes back, waits until the next day. The manual **Sincronizar ahora** button does not use up that allowance.
-- Statement parsing is tuned for **Santander**. Other banks sync just the same, but merchant detection may be less accurate.
+- Statement parsing is tuned for **Santander/BBVA/...**. Other banks sync just the same, but merchant detection may be less accurate.
 
 ### Importing older statements
 
 In **Banco → Importar extracto**, choose the file you downloaded from your online banking:
 - **Excel** (`.xls`, `.xlsx`, `.csv`) with the columns *Fecha operación, Fecha valor, Concepto, Importe* and *Saldo* (operation date, value date, description, amount, balance), and the IBAN in the first rows.
-- **PDF** account statement (Santander layout). Before importing, the app checks that every balance adds up; if a line is missing or extra, it tells you where.
+- **PDF** account statement. Before importing, the app checks that every balance adds up; if a line is missing or extra, it tells you where.
 
 **Convertir PDF a Excel** does the same and downloads the result as an Excel file, so you can keep or review it. Anything already present, from the bank connection or another statement, is never duplicated.
 

@@ -1,10 +1,13 @@
 # =============================================================================
 # ticket-scanner en el K3s del HPC casero
-#   https://tiquetscan.__DOMINIO__  (solo VPN/LAN, detrás de Authelia)
+#   https://tiquetscan.<tu-dominio>  (solo VPN/LAN, detrás de Authelia)
 #
-# Sin secretos: el .env y la clave del banco se crean a mano UNA vez en la Pi
-# (Secrets ticket-scanner-env y ticket-scanner-claves). __IMAGEN__ lo sustituye
-# desplegar-app por la imagen recién construida.
+# Sin secretos ni datos de la instalación: el .env y la clave del banco se crean
+# a mano UNA vez en la Pi (Secrets ticket-scanner-env y ticket-scanner-claves).
+# desplegar-app sustituye al desplegar:
+#   __IMAGEN__   la imagen recién construida
+#   __DOMINIO__  tu dominio, de ~/apps/ticket-scanner/local.conf en la Pi
+#                (una línea: DOMINIO=midominio.duckdns.org). No va al repositorio.
 # =============================================================================
 apiVersion: v1
 kind: Namespace
