@@ -27,7 +27,7 @@
 // Subir la versión invalida la caché entera en el siguiente arranque. Es la
 // única forma fiable de desplegar un cambio de armazón sin que alguien se quede
 // con la página vieja.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE_ARMAZON = `ticket-scanner-armazon-${VERSION}`;
 
 // El armazón. Ni una ruta de datos: si alguna se colara aquí, se precargaría en

@@ -112,3 +112,12 @@ dialog.apariencia::backdrop { background: rgba(0, 0, 0, .25); }
 .apariencia .ap-personalizar > summary::-webkit-details-marker { display: none; }
 .apariencia .ap-personalizar > summary:hover,
 .apariencia .ap-personalizar[open] > summary { color: var(--texto); background: var(--casilla); }
+
+/* Botón claro/oscuro: luna en oscuro, sol en claro (también en automático) */
+#btnTema .icono-sol { display: none; }
+:root[data-theme="light"] #btnTema .icono-luna { display: none; }
+:root[data-theme="light"] #btnTema .icono-sol { display: inline; }
+@media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) #btnTema .icono-luna { display: none; }
+    :root:not([data-theme="dark"]) #btnTema .icono-sol { display: inline; }
+}
