@@ -42,6 +42,8 @@
          como global y no obliga a convertir app.js en un módulo. -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
 
+    <link rel="preload" href="/fuentes/fuente-dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/fuentes/fuentes.css">
     <style>
         /* ═══════════════════════════════════════════════════════════════════
            TOKENS
@@ -636,7 +638,7 @@
         .select-bonito-boton { text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .select-bonito .boton-lista { pointer-events: none; }
         .select-bonito-boton:disabled { opacity: .55; cursor: default; }
-        #btnIdioma.boton-idioma { font: 800 .62rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; letter-spacing: .06em; }
+        #btnIdioma.boton-idioma { font: 800 .62rem/1 "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; letter-spacing: .06em; }
         .candidatos-mov:empty { display: none; }
         /* ═══ FICHAS: el mismo esqueleto para tiquet, movimiento, establecimiento
            y suscripción. Arriba, "← volver" (si se llegó desde otra ficha) y la
@@ -911,7 +913,7 @@
             }
         }
         :root[data-paleta="sobrio"] body {
-            font-family: "Latin Modern Roman", "CMU Serif", "Computer Modern Serif", "Libertinus Serif",
+            font-family: "TeX Gyre Pagella", "Latin Modern Roman", "CMU Serif", "Computer Modern Serif", "Libertinus Serif",
                          "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Noto Serif", "Times New Roman", serif;
             font-size: 15.5px;
         }
@@ -1107,7 +1109,7 @@
             min-height: 100%;
             background-color: var(--fondo);
             color: var(--texto);
-            font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+            font: 15px/1.45 "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
                   "Helvetica Neue", Arial, sans-serif;
             -webkit-font-smoothing: antialiased;
             padding-bottom: env(safe-area-inset-bottom);

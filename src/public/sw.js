@@ -27,7 +27,7 @@
 // Subir la versión invalida la caché entera en el siguiente arranque. Es la
 // única forma fiable de desplegar un cambio de armazón sin que alguien se quede
 // con la página vieja.
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE_ARMAZON = `ticket-scanner-armazon-${VERSION}`;
 
 // El armazón. Ni una ruta de datos: si alguna se colara aquí, se precargaría en
@@ -43,7 +43,9 @@ const ARMAZON = [
     '/manifest.webmanifest',
     '/icono.svg',
     '/iconos/icono-192.png',
-    '/iconos/icono-512.png'
+    '/iconos/icono-512.png',
+    '/fuentes/fuentes.css',
+    '/fuentes/fuente-dm-sans.woff2'
 ];
 
 // Todo lo que empiece por uno de estos prefijos es SOLO RED, sin excepción.
