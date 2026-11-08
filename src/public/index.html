@@ -21,6 +21,9 @@
             if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
         } catch (e) {}
     </script>
+    <!-- Temas y personalización (los mismos que el panel del HPC). Sin defer:
+         aplica el tema guardado antes de pintar. -->
+    <script src="/apariencia.js"></script>
     <!-- Idioma: la capa de traducción va antes que nada (cambia también las fechas). -->
     <script src="/i18n.js"></script>
     <link rel="apple-touch-icon" href="/iconos/apple-touch-icon-180.png">
@@ -1165,8 +1168,8 @@
             border-radius: var(--radio);
             box-shadow: var(--sombra);
             min-width: 0;
-            -webkit-backdrop-filter: blur(22px) saturate(140%);
-            backdrop-filter: blur(22px) saturate(140%);
+            -webkit-backdrop-filter: blur(var(--desenfoque, 22px)) saturate(140%);
+            backdrop-filter: blur(var(--desenfoque, 22px)) saturate(140%);
         }
         @media (max-width: 600px) { .tarjeta { border-radius: 12px; } }
 
@@ -2093,6 +2096,7 @@
         .globo-mapa ul { margin: 0; padding: 0; list-style: none; }
         .enlace-maps { display: inline-block; margin-top: .35rem; color: var(--acento); font-size: .75rem; }
     </style>
+    <link rel="stylesheet" href="/apariencia.css">
 </head>
 
 <body class="vista-historial">
@@ -2122,7 +2126,7 @@
 
             <div class="relative">
                 <button id="btnPaleta" class="boton boton-icono" type="button"
-                        aria-label="Paleta de color" title="Paleta de color" aria-haspopup="menu">
+                        aria-label="Apariencia" title="Apariencia" aria-haspopup="dialog">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          stroke-width="1.8" aria-hidden="true">
                         <path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8l-.4-.9c-.4-.9.2-1.8 1.2-1.8H16a5 5 0 0 0 5-5c0-4.7-4-8.5-9-8.5z"/>
@@ -2131,15 +2135,6 @@
                         <circle cx="15" cy="7.5" r="1.2" fill="currentColor"/>
                     </svg>
                 </button>
-                <div id="menuPaleta" class="menu-paleta hidden" role="menu">
-                    <button type="button" role="menuitemradio" data-paleta=""><i style="background: linear-gradient(135deg, #ff8b6e 50%, #0f3f86 50%)"></i>Original</button>
-                    <button type="button" role="menuitemradio" data-paleta="verde"><i style="background: linear-gradient(135deg, hsl(145 85% 65%) 50%, hsl(145 70% 25%) 50%)"></i>Verde</button>
-                    <button type="button" role="menuitemradio" data-paleta="magenta"><i style="background: linear-gradient(135deg, hsl(315 85% 65%) 50%, hsl(315 70% 25%) 50%)"></i>Magenta</button>
-                    <button type="button" role="menuitemradio" data-paleta="amarillo"><i style="background: linear-gradient(135deg, hsl(45 85% 65%) 50%, hsl(45 70% 25%) 50%)"></i>Amarillo</button>
-                    <button type="button" role="menuitemradio" data-paleta="rojo"><i style="background: linear-gradient(135deg, hsl(355 85% 65%) 50%, hsl(355 70% 25%) 50%)"></i>Rojo</button>
-                    <button type="button" role="menuitemradio" data-paleta="lima"><i style="background: linear-gradient(135deg, #8eff01 50%, #8b53fe 50%)"></i>Lima</button>
-                    <button type="button" role="menuitemradio" data-paleta="sobrio"><i style="background: linear-gradient(135deg, #faf9f6 50%, #141414 50%)"></i>Sobrio</button>
-                </div>
             </div>
 
             <button id="btnBanco" class="boton boton-icono" type="button"

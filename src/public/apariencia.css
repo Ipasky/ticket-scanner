@@ -1,0 +1,114 @@
+/* apariencia.css — panel lateral de temas (apariencia.js) y los ganchos que
+   necesita en la página. Se carga DESPUÉS del <style> de index.html. */
+
+/* Fondo: además del color, una imagen o degradado (temas del panel y "Personalizar") */
+.fondo {
+    background-color: var(--fondo);
+    background-image: var(--fondo-img, none);
+    background-size: cover; background-position: center;
+}
+
+/* Letra elegida (gana a la de la paleta Sobrio) */
+:root[data-letra="sans"] body {
+    font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+:root[data-letra="serif"] body {
+    font-family: "TeX Gyre Pagella", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+}
+
+/* ------------------------------------------------------------ panel lateral */
+dialog.apariencia {
+    position: fixed; inset: 0 0 0 auto; margin: 0; height: 100dvh; max-height: 100dvh;
+    width: min(380px, 100vw); padding: 0; border: 0; border-left: 1px solid var(--vidrio-linea);
+    background: var(--vidrio); color: var(--texto);
+    -webkit-backdrop-filter: blur(26px) saturate(150%); backdrop-filter: blur(26px) saturate(150%);
+    box-shadow: var(--sombra); display: none; flex-direction: column; font-size: .88rem;
+}
+dialog.apariencia[open] { display: flex; animation: ap-entrar .18s ease-out; }
+dialog.apariencia::backdrop { background: rgba(0, 0, 0, .25); }
+@keyframes ap-entrar { from { transform: translateX(24px); opacity: 0; } }
+
+.apariencia .ap-cab { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 8px; }
+.apariencia h3 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.apariencia .ap-cerrar {
+    width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--borde); background: transparent;
+    color: var(--texto-2); font-size: 1.2rem; line-height: 1; cursor: pointer;
+}
+.apariencia .ap-cerrar:hover { color: var(--texto); background: var(--casilla); }
+.apariencia .ap-cuerpo { overflow-y: auto; padding: 8px 20px 28px; flex: 1; }
+.apariencia section { margin-bottom: 16px; }
+.apariencia .ap-etq {
+    display: block; font-size: .68rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--texto-2); margin-bottom: 8px;
+}
+
+/* galería */
+.apariencia .ap-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.apariencia .ap-grupo { grid-column: 1 / -1; font-size: .68rem; color: var(--texto-2); margin: 6px 0 -2px; }
+.apariencia .ap-grupo:first-child { margin-top: 0; }
+.apariencia .ap-preset {
+    position: relative; display: flex; align-items: center; gap: 8px; padding: 7px 8px; text-align: left;
+    border: 1px solid var(--borde); border-radius: var(--radio-control, 9px); background: var(--casilla);
+    color: var(--texto); font: inherit; font-size: .82rem; cursor: pointer; min-width: 0;
+}
+.apariencia .ap-preset:hover { border-color: var(--borde-fuerte); }
+.apariencia .ap-preset.activo { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento) inset; }
+.apariencia .ap-muestra { width: 22px; height: 22px; border-radius: 6px; flex: none; border: 1px solid var(--borde-fuerte); }
+.apariencia .ap-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apariencia .ap-borrar {
+    position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px;
+    display: grid; place-items: center; border-radius: 50%; color: var(--texto-2);
+}
+.apariencia .ap-borrar:hover { color: var(--r); background: var(--casilla); }
+
+/* segmentados y controles */
+.apariencia .ap-seg { display: flex; gap: 2px; padding: 3px; border-radius: var(--radio-control, 9px); background: var(--casilla); border: 1px solid var(--borde); }
+.apariencia .ap-seg button {
+    flex: 1; padding: 6px 4px; border: 0; border-radius: calc(var(--radio-control, 9px) - 2px); background: transparent;
+    color: var(--texto-2); font: inherit; font-size: .8rem; cursor: pointer;
+}
+.apariencia .ap-seg button.activo { background: var(--acento); color: var(--acento-texto); font-weight: 600; }
+.apariencia .ap-seg.ap-peq { margin-top: 8px; }
+.apariencia .ap-control { display: flex; align-items: center; gap: 10px; margin-top: 8px; color: var(--texto-2); }
+.apariencia .ap-control input[type="range"] { flex: 1; accent-color: var(--acento); }
+.apariencia .ap-control output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.apariencia input[type="color"] {
+    width: 34px; height: 26px; padding: 0; border: 1px solid var(--borde-fuerte); border-radius: 6px; background: none; cursor: pointer;
+}
+.apariencia .ap-control input[type="color"] { margin-left: auto; }
+.apariencia .ap-sub { display: none; }
+.apariencia .ap-sub.visible { display: block; }
+.apariencia .ap-colores { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; color: var(--texto-2); }
+.apariencia .ap-subir input { font-size: .75rem; max-width: 60%; }
+
+.apariencia .ap-acentos { display: flex; gap: 8px; flex-wrap: wrap; }
+.apariencia .ap-acento {
+    width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0;
+    box-shadow: 0 0 0 1px var(--borde-fuerte) inset; display: inline-block; position: relative; overflow: hidden;
+}
+.apariencia .ap-acento[hidden] { display: none; }
+.apariencia .ap-acento.activo { border-color: var(--texto); }
+.apariencia .ap-propio { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+.apariencia .ap-propio input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+
+.apariencia .ap-boton {
+    padding: 7px 12px; border-radius: var(--radio-control, 9px); border: 1px solid var(--borde);
+    background: var(--casilla); color: var(--texto); font: inherit; font-size: .8rem; cursor: pointer;
+}
+.apariencia .ap-boton:hover { border-color: var(--borde-fuerte); }
+.apariencia section > .ap-boton { width: 100%; margin-top: 8px; }
+.apariencia .ap-ancho { width: 100%; }
+.apariencia .ap-fila { display: flex; gap: 8px; }
+.apariencia .ap-fila input[type="text"] {
+    flex: 1; min-width: 0; padding: 7px 10px; border-radius: var(--radio-control, 9px); border: 1px solid var(--borde);
+    background: var(--casilla); color: var(--texto); font: inherit; font-size: .82rem;
+}
+
+/* Personalizar: plegado */
+.apariencia .ap-personalizar > summary {
+    list-style: none; cursor: pointer; text-align: center; padding: 8px; margin-bottom: 16px;
+    border-radius: var(--radio-control, 9px); border: 1px solid var(--borde); color: var(--texto-2);
+}
+.apariencia .ap-personalizar > summary::-webkit-details-marker { display: none; }
+.apariencia .ap-personalizar > summary:hover,
+.apariencia .ap-personalizar[open] > summary { color: var(--texto); background: var(--casilla); }

@@ -283,40 +283,10 @@ $('btnTema').addEventListener('click', () => {
     aplicarTema(temaEfectivo() === 'dark' ? 'light' : 'dark');
 });
 
-// --- PALETA DE COLOR ---------------------------------------------------------
-// Independiente del claro/oscuro: cada paleta tiene sus dos versiones.
-
-function marcarPaleta() {
-    const actual = document.documentElement.dataset.paleta || '';
-    for (const b of $('menuPaleta').querySelectorAll('[data-paleta]')) {
-        b.setAttribute('aria-checked', String(b.dataset.paleta === actual));
-    }
-}
-function aplicarPaleta(valor) {
-    if (valor) document.documentElement.dataset.paleta = valor;
-    else delete document.documentElement.dataset.paleta;
-    try { valor ? localStorage.setItem('paleta', valor) : localStorage.removeItem('paleta'); } catch (_) {}
-    marcarPaleta();
-    if (Tiempo && Tiempo.datos) pintarTiempo();
-    // Los puntos del mapa son CSS con los tokens: se recolorean solos.
-}
-$('btnPaleta').addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    marcarPaleta();
-    $('menuPaleta').classList.toggle('hidden');
-});
-$('menuPaleta').addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-paleta]');
-    if (!b) return;
-    aplicarPaleta(b.dataset.paleta);
-    $('menuPaleta').classList.add('hidden');
-});
-document.addEventListener('click', (ev) => {
-    if (!ev.target.closest('#menuPaleta')) $('menuPaleta').classList.add('hidden');
-});
-document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') $('menuPaleta').classList.add('hidden');
-});
+// --- APARIENCIA ---------------------------------------------------------------
+// Temas (los del panel HPC y las paletas del escáner) y personalización: todo
+// vive en apariencia.js. Aquí solo se abre su panel lateral.
+$('btnPaleta').addEventListener('click', () => window.Apariencia && window.Apariencia.abrir());
 
 // --- AVISOS FLOTANTES --------------------------------------------------------
 
