@@ -61,7 +61,7 @@ async function main() {
     // index.html: el cliente del núcleo, antes que cualquier otro script.
     const index = path.join(DIST, 'index.html');
     let html = fs.readFileSync(index, 'utf8');
-    html = html.replace(/<head>/i, `<head>\n<script src="${BASE}nucleo-cliente.js"></script>`);
+    html = html.replace(/<head>/i, `<head>\n<script src="${BASE}nucleo-cliente.js?v=${VERSION}"></script>`);
     fs.writeFileSync(index, html);
 
     // pwa.js registra el service worker con alcance "/": aquí, BASE.
@@ -78,7 +78,8 @@ async function main() {
 
     // 2. Las páginas propias (ajustes, vuelta del banco, service worker).
     for (const f of fs.readdirSync(path.join(__dirname, 'web'))) {
-        let t = fs.readFileSync(path.join(__dirname, 'web', f), 'utf8').replace(/__VERSION__/g, VERSION);
+        let t = fs.readFileSync(path.join(__dirname, 'web', f), 'utf8').replace(/__VERSION__/g, VERSION)
+            .replace(/"nucleo-cliente\.js"/g, `"nucleo-cliente.js?v=${VERSION}"`);
         fs.writeFileSync(path.join(DIST, f), t);
     }
 
@@ -113,7 +114,9 @@ async function main() {
     await esbuild.build({
         entryPoints: [path.join(__dirname, 'nucleo/cliente.js')],
         outfile: path.join(DIST, 'nucleo-cliente.js'),
-        bundle: true, format: 'iife', platform: 'browser', target: ['es2020'], minify: true, legalComments: 'none'
+        bundle: true, format: 'iife', platform: 'browser', target: ['es2020'], minify: true, legalComments: 'none',
+        // GitHub Pages cachea 10 minutos: la versión en la URL obliga a pedir el núcleo nuevo.
+        define: { __VERSION__: JSON.stringify(VERSION) }
     });
     fs.copyFileSync(require.resolve('@sqlite.org/sqlite-wasm/sqlite3.wasm'), path.join(DIST, 'sqlite3.wasm'));
 

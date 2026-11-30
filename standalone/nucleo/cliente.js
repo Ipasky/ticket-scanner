@@ -24,7 +24,7 @@
     }
 
     // --- El worker -----------------------------------------------------------------
-    const worker = new Worker(BASE + 'nucleo.js', { type: 'module' });
+    const worker = new Worker(BASE + 'nucleo.js?v=' + __VERSION__, { type: 'module' });
     const pendientes = new Map();
     let siguienteId = 1;
     let listo;

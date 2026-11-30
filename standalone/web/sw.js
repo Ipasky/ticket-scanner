@@ -7,7 +7,7 @@ const VERSION = '__VERSION__';
 const CACHE = `ticket-scanner-sin-servidor-${VERSION}`;
 const BASE = new URL('./', self.location).pathname;
 const PRECARGA = ['', 'index.html', 'app.js', 'apariencia.css', 'apariencia.js', 'i18n.js', 'pwa.js',
-    'nucleo-cliente.js', 'nucleo.js', 'sqlite3.wasm', 'ajustes.html', 'vuelta.html', 'manifest.webmanifest', 'icono.svg']
+    'sqlite3.wasm', 'ajustes.html', 'vuelta.html', 'manifest.webmanifest', 'icono.svg']
     .map(p => BASE + p);
 
 self.addEventListener('install', (ev) => {
@@ -27,7 +27,8 @@ self.addEventListener('fetch', (ev) => {
     if (req.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(BASE)) return;
     ev.respondWith((async () => {
         try {
-            const r = await fetch(req);
+            // no-cache: revalida siempre con el servidor (Pages cachea 10 min).
+            const r = await fetch(req, { cache: 'no-cache' });
             if (r.ok) { const c = await caches.open(CACHE); c.put(req, r.clone()); }
             return r;
         } catch (e) {
