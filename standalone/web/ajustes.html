@@ -29,6 +29,9 @@
   code { font:12px ui-monospace, monospace; background:rgba(127,127,127,.14); padding:.1rem .3rem; border-radius:4px; word-break:break-all; }
   #aviso { min-height:1.4rem; font-size:.9rem; margin:.6rem 0 0; }
   .aviso-primera { border-color:var(--acento); }
+  .casilla { display:flex; gap:.5rem; align-items:center; color:var(--fg); font-size:.9rem; margin-top:.8rem; }
+  .casilla input { width:auto; }
+  .pista { font-size:.78rem; color:var(--ok); margin:.25rem 0 0; }
   details summary { cursor:pointer; color:var(--mut); font-size:.88rem; margin-top:.6rem; }
 </style>
 </head>
@@ -95,7 +98,13 @@
 
   <section>
     <h2>Copia de seguridad</h2>
-    <p class="ayuda">Los datos solo están en este navegador: si se borran los datos del navegador o se pierde el móvil, se pierden. Descarga una copia de vez en cuando. La copia lleva tiquets, fotos y banco, pero <b>no</b> las claves de esta pantalla.</p>
+    <p class="ayuda">Los datos solo están en este navegador: si se borran los datos del navegador o se pierde el móvil, se pierden. Descarga una copia de vez en cuando. La copia lleva tiquets, fotos y banco.</p>
+    <label class="casilla"><input type="checkbox" id="conClaves"> Incluir también las claves de esta pantalla, cifradas con una contraseña</label>
+    <div id="cajaContrasena" hidden>
+      <label for="contrasenaCopia">Contraseña de la copia (mínimo 6 caracteres)</label>
+      <input id="contrasenaCopia" type="password" autocomplete="new-password">
+      <p class="ayuda">Se pide al restaurar. Si se olvida, la copia se puede restaurar igualmente, pero sin las claves. No se guarda en ningún sitio.</p>
+    </div>
     <div class="fila">
       <a class="boton" id="descargar">Descargar copia</a>
       <button type="button" class="sec" id="restaurar">Restaurar una copia…</button>
@@ -125,7 +134,13 @@
     const r = await fetch('/api/standalone/ajustes');
     const d = await r.json();
     for (const c of CAMPOS) {
-      if (!SECRETOS.includes(c)) $(c).value = d.valores[c] || '';
+      if (!SECRETOS.includes(c)) { $(c).value = d.valores[c] || ''; continue; }
+      // Los secretos no se rellenan: se dice que están y cómo acaban.
+      $(c).value = '';
+      $(c).placeholder = d.pistas[c] ? `Guardada · ${d.pistas[c]} (pega otra para cambiarla)` : 'Sin configurar';
+      let p = $(c).nextElementSibling;
+      if (!p || !p.classList.contains('pista')) { p = document.createElement('p'); p.className = 'pista'; $(c).after(p); }
+      p.textContent = d.pistas[c] ? `✓ Guardada (${d.pistas[c]}). Déjalo vacío para mantenerla.` : '';
     }
     document.querySelectorAll('[data-estado]').forEach((el) => {
       const si = d.definidos[el.dataset.estado];
@@ -174,10 +189,17 @@
     } catch (e) { salida.textContent = 'No se ha podido consultar: ' + e.message; }
   });
 
+  $('conClaves').addEventListener('change', () => { $('cajaContrasena').hidden = !$('conClaves').checked; });
+
   $('descargar').addEventListener('click', async (ev) => {
     ev.preventDefault();
-    const r = await fetch('/api/standalone/copia');
-    if (!r.ok) return aviso('No se ha podido preparar la copia.', true);
+    const conClaves = $('conClaves').checked;
+    const contrasena = $('contrasenaCopia').value;
+    if (conClaves && contrasena.length < 6) return aviso('Pon una contraseña de al menos 6 caracteres para incluir las claves.', true);
+    const r = await fetch('/api/standalone/copia/exportar', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ con_claves: conClaves, contrasena: conClaves ? contrasena : '' }) });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); return aviso(d.error || 'No se ha podido preparar la copia.', true); }
+    aviso(conClaves ? 'Copia descargada, con las claves cifradas.' : 'Copia descargada (sin claves).');
     const url = URL.createObjectURL(await r.blob());
     const a = document.createElement('a');
     a.href = url; a.download = `tiquets-copia-${new Date().toISOString().slice(0, 10)}.zip`;
@@ -190,11 +212,26 @@
     const f = $('ficheroCopia').files[0];
     if (!f) return;
     if (!confirm('Restaurar sustituye TODOS los tiquets, fotos y movimientos de este navegador por los de la copia. ¿Seguir?')) return;
-    const datos = new FormData(); datos.append('copia', f);
-    const r = await fetch('/api/standalone/copia', { method: 'POST', body: datos });
-    const d = await r.json().catch(() => ({}));
+    const enviar = async (contrasena, sinClaves) => {
+      const datos = new FormData(); datos.append('copia', f);
+      if (contrasena) datos.append('contrasena', contrasena);
+      if (sinClaves) datos.append('sin_claves', '1');
+      const r = await fetch('/api/standalone/copia', { method: 'POST', body: datos });
+      return { r, d: await r.json().catch(() => ({})) };
+    };
+    let { r, d } = await enviar($('contrasenaCopia').value);
+    while (!r.ok && d.necesita_contrasena) {
+      const c = prompt(d.error + '\n\n(Cancelar = restaurar sin las claves)');
+      if (c === null) {
+        if (!confirm('¿Restaurar la copia sin las claves? Tendrás que volver a ponerlas en esta pantalla.')) { $('ficheroCopia').value = ''; return aviso('Restauración cancelada.', true); }
+        ({ r, d } = await enviar('', true));
+      } else {
+        ({ r, d } = await enviar(c));
+      }
+    }
+    $('ficheroCopia').value = '';
     if (!r.ok) return aviso(d.error || 'No se ha podido restaurar.', true);
-    alert('Copia preparada. La aplicación se recarga para aplicarla.');
+    alert(d.claves ? 'Copia y claves preparadas. La aplicación se recarga para aplicarlas.' : 'Copia preparada. La aplicación se recarga para aplicarla.');
     location.href = BASE;
   });
 

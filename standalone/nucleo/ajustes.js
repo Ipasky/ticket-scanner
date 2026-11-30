@@ -87,25 +87,62 @@ function entorno({ urlVuelta } = {}) {
 
 function resumen() {
     const v = leer();
-    const valores = {}, definidos = {};
+    const valores = {}, definidos = {}, pistas = {};
     for (const [campo, def] of Object.entries(CAMPOS)) {
-        definidos[campo] = Boolean((v[campo] || '').trim());
-        if (!def.secreto) valores[campo] = (v[campo] || '').trim() || def.def || '';
+        const valor = (v[campo] || '').trim();
+        definidos[campo] = Boolean(valor);
+        if (!def.secreto) valores[campo] = valor || def.def || '';
+        // De un secreto solo se enseña el final, para reconocerlo.
+        else if (valor) pistas[campo] = campo === 'eb_pem' ? 'clave privada guardada' : '…' + valor.slice(-4);
     }
     let bytes = 0;
     try { bytes = fs._usoTotal(); } catch (_) {}
-    return { valores, definidos, configurado: definidos.gemini_clave, bytes_archivos: bytes };
+    return { valores, definidos, pistas, configurado: definidos.gemini_clave, bytes_archivos: bytes };
 }
 
 // --- Copia de seguridad ----------------------------------------------------------
 
 const { zipSync, unzipSync, strToU8, strFromU8 } = require('fflate');
 
-function exportar() {
+// Las claves, si se piden en la copia, van cifradas: AES-GCM con una clave
+// derivada de la contraseña (PBKDF2-SHA256). Sin la contraseña no se leen.
+const ITERACIONES = 310000;
+
+async function claveDe(contrasena, sal) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(contrasena), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: sal, iterations: ITERACIONES, hash: 'SHA-256' },
+        base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+async function cifrarAjustes(contrasena) {
+    const sal = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const datos = new TextEncoder().encode(JSON.stringify(leer()));
+    const cifrado = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await claveDe(contrasena, sal), datos));
+    return strToU8(JSON.stringify({
+        alg: 'AES-GCM-256', kdf: 'PBKDF2-SHA256', iteraciones: ITERACIONES,
+        sal: Buffer.from(sal).toString('base64'), iv: Buffer.from(iv).toString('base64'),
+        datos: Buffer.from(cifrado).toString('base64')
+    }));
+}
+
+async function descifrarAjustes(bytes, contrasena) {
+    const c = JSON.parse(strFromU8(bytes));
+    const sal = Buffer.from(c.sal, 'base64'), iv = Buffer.from(c.iv, 'base64');
+    try {
+        const plano = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await claveDe(contrasena, sal), Buffer.from(c.datos, 'base64'));
+        return JSON.parse(new TextDecoder().decode(plano));
+    } catch (_) {
+        throw Object.assign(new Error('La contraseña de la copia no es correcta.'), { estado: 400, necesita_contrasena: true });
+    }
+}
+
+async function exportar(contrasena) {
     const pool = globalThis.__pool;
     const archivos = {
-        'ticket-scanner.json': strToU8(JSON.stringify({ formato: 1, creada: new Date().toISOString() }))
+        'ticket-scanner.json': strToU8(JSON.stringify({ formato: 1, creada: new Date().toISOString(), claves: Boolean(contrasena) }))
     };
+    if (contrasena) archivos['ajustes.cifrado.json'] = await cifrarAjustes(contrasena);
     for (const ruta of BASES_COPIA) {
         if (pool.getFileNames().includes(ruta)) archivos[ruta.split('/').pop()] = pool.exportFile(ruta);
     }
@@ -118,16 +155,32 @@ async function dirPendiente(crear) {
 }
 
 /** Se valida y se deja preparada: se aplica al volver a arrancar, con las bases cerradas. */
-async function prepararImportacion(bytes) {
-    const datos = unzipSync(new Uint8Array(bytes));
+async function prepararImportacion(bytes, contrasena, sinClaves = false) {
+    let datos;
+    try { datos = unzipSync(new Uint8Array(bytes)); } catch (_) { datos = {}; }
     const meta = datos['ticket-scanner.json'];
     if (!meta || JSON.parse(strFromU8(meta)).formato !== 1 || !datos['tickets.db']) {
         throw Object.assign(new Error('Ese fichero no es una copia de seguridad de esta aplicación.'), { estado: 400 });
+    }
+    // Con claves: se descifran ya (así una contraseña mal puesta se dice ahora)
+    // y se guardan; las bases se cambian al volver a arrancar.
+    let ajustesCopia = null;
+    if (datos['ajustes.cifrado.json'] && !sinClaves) {
+        if (!contrasena) {
+            throw Object.assign(new Error('Esta copia lleva las claves cifradas: escribe su contraseña.'), { estado: 400, necesita_contrasena: true });
+        }
+        ajustesCopia = await descifrarAjustes(datos['ajustes.cifrado.json'], contrasena);
     }
     const dir = await dirPendiente(true);
     const f = await (await dir.getFileHandle('copia.zip', { create: true })).createWritable();
     await f.write(bytes);
     await f.close();
+    if (ajustesCopia) {
+        for (const [clave, valor] of Object.entries(ajustesCopia)) {
+            if (CAMPOS[clave]) db().exec({ sql: 'INSERT OR REPLACE INTO ajustes (clave, valor) VALUES (?, ?)', bind: [clave, String(valor)] });
+        }
+    }
+    return { claves: Boolean(ajustesCopia) };
 }
 
 /** Al arrancar, antes de abrir ninguna base. */
@@ -164,19 +217,25 @@ router.put('/ajustes', (req, res) => {
     res.json({ ...resumen(), reiniciar: true });
 });
 
-router.get('/copia', (req, res) => {
+// POST y no GET: la contraseña va en el cuerpo, nunca en la URL.
+router.post('/copia/exportar', async (req, res) => {
+    const contrasena = String((req.body || {}).contrasena || '');
+    if ((req.body || {}).con_claves && contrasena.length < 6) {
+        return res.status(400).json({ error: 'Para incluir las claves, pon una contraseña de al menos 6 caracteres.' });
+    }
     res.set('Content-Type', 'application/zip');
-    res.send(Buffer.from(exportar()));
+    res.send(Buffer.from(await exportar((req.body || {}).con_claves ? contrasena : null)));
 });
 
 router.post('/copia', async (req, res) => {
     const archivo = (req._archivos || [])[0];
     if (!archivo) return res.status(400).json({ error: 'Falta el fichero de la copia.' });
     try {
-        await prepararImportacion(archivo.bytes);
-        res.json({ ok: true, reiniciar: true });
+        const cuerpo = req.body || {};
+        const r = await prepararImportacion(archivo.bytes, String(cuerpo.contrasena || ''), cuerpo.sin_claves === '1');
+        res.json({ ok: true, reiniciar: true, ...r });
     } catch (e) {
-        res.status(e.estado || 500).json({ error: e.message });
+        res.status(e.estado || 500).json({ error: e.message, necesita_contrasena: Boolean(e.necesita_contrasena) });
     }
 });
 
