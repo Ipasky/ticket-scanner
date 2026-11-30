@@ -40,7 +40,8 @@ function cors(origen) {
   return {
     'Access-Control-Allow-Origin': origen,
     'Access-Control-Allow-Methods': METODOS.join(', '),
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept',
+    // Psu-*: se admiten para no romper la petición, pero se ignoran (abajo se ponen las reales).
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept, Psu-Ip-Address, Psu-User-Agent',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
   };

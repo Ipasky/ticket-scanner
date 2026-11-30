@@ -30,7 +30,8 @@ const { categoriaPorRegla } = require('./reglas_categoria');
 
 // La versión sin servidor (standalone/) no puede llamar a Enable Banking desde el
 // navegador (CORS): pasa por un reenviador propio, que se configura aquí.
-const API = String(process.env.BANCO_API_URL || 'https://api.enablebanking.com').trim().replace(/\/+$/, '');
+const API_DIRECTA = 'https://api.enablebanking.com';
+const API = String(process.env.BANCO_API_URL || API_DIRECTA).trim().replace(/\/+$/, '');
 const CADA_MS = 6 * 3600 * 1000;
 const TIMEOUT_MS = 30_000;
 // Primera descarga: 89 días, lo que todos los bancos dan por PSD2. Lo anterior,
@@ -401,8 +402,10 @@ function crearBanco({ config = leerConfiguracion(), db = null, ticketsDb = null,
         };
         if (cuerpo) cabeceras['Content-Type'] = 'application/json';
         // "El usuario está delante": el banco no lo cuenta en el límite diario.
-        if (usuario && usuario.ip) cabeceras['Psu-Ip-Address'] = usuario.ip;
-        if (usuario && usuario.agente) cabeceras['Psu-User-Agent'] = usuario.agente;
+        // Con el reenviador (versión sin servidor) no: las pone él con la IP real,
+        // y desde el navegador estas cabeceras harían fallar la petición (CORS).
+        if (API === API_DIRECTA && usuario && usuario.ip) cabeceras['Psu-Ip-Address'] = usuario.ip;
+        if (API === API_DIRECTA && usuario && usuario.agente) cabeceras['Psu-User-Agent'] = usuario.agente;
 
         const res = await hacerPeticion(url, {
             method: metodo, headers: cabeceras,
