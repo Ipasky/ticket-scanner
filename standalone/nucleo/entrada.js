@@ -35,11 +35,22 @@ self.onmessage = (ev) => {
 
 async function arrancar({ urlVuelta }) {
     const sqlite3 = await sqlite3InitModule({ print: () => {}, printErr: () => {} });
-    let pool;
-    try {
-        pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'opfs-sahpool', directory: '.ticket-scanner', initialCapacity: 16 });
-    } catch (e) {
-        throw new Error('No se puede abrir el almacenamiento. ¿Está la aplicación abierta en otra pestaña o ventana? Ciérrala y recarga. (' + (e && e.message) + ')');
+    // Al pasar de una página a otra (Ajustes → aplicación) el núcleo de la página
+    // anterior tarda un momento en soltar los ficheros: se reintenta unos segundos
+    // antes de dar por hecho que hay otra pestaña abierta.
+    let pool, ultimo;
+    for (let intento = 0; intento < 25 && !pool; intento += 1) {
+        try {
+            pool = await sqlite3.installOpfsSAHPoolVfs({
+                name: 'opfs-sahpool', directory: '.ticket-scanner', initialCapacity: 16, forceReinitIfPreviouslyFailed: true
+            });
+        } catch (e) {
+            ultimo = e;
+            await new Promise(r => setTimeout(r, 300));
+        }
+    }
+    if (!pool) {
+        throw new Error('No se puede abrir el almacenamiento. ¿Está la aplicación abierta en otra pestaña o ventana? Ciérrala y recarga. (' + (ultimo && ultimo.message) + ')');
     }
     await pool.reserveMinimumCapacity(16);
     // El VFS por defecto: así también ATTACH DATABASE (estadísticas + banco) cae dentro.

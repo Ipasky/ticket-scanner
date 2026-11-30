@@ -44,13 +44,23 @@
     worker.onerror = (e) => { mostrarFallo('El núcleo de la aplicación ha fallado: ' + (e.message || 'error desconocido')); };
     worker.postMessage({ tipo: 'arrancar', urlVuelta: location.origin + BASE + 'vuelta.html' });
 
+    // Al salir de la página, soltar ya la base de datos: si no, la página
+    // siguiente (o esta misma, guardada en la caché de "atrás") la encuentra ocupada.
+    window.addEventListener('pagehide', () => { try { worker.terminate(); } catch (_) {} });
+    window.addEventListener('pageshow', (ev) => { if (ev.persisted) location.reload(); });
+
     function mostrarFallo(texto) {
         const pintar = () => {
             const d = document.createElement('div');
             d.setAttribute('role', 'alert');
             d.style.cssText = 'position:fixed;inset:auto 12px 12px 12px;z-index:99999;padding:12px 14px;border-radius:8px;' +
                 'background:#b3121b;color:#fff;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3)';
-            d.textContent = texto;
+            d.textContent = texto + ' ';
+            const b = document.createElement('button');
+            b.textContent = 'Recargar';
+            b.style.cssText = 'margin-left:8px;padding:4px 10px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer';
+            b.onclick = () => location.reload();
+            d.appendChild(b);
             document.body.appendChild(d);
         };
         if (document.body) pintar(); else document.addEventListener('DOMContentLoaded', pintar);
