@@ -38,6 +38,7 @@ It is built for **one person** and runs on your own computer or home server. You
   - [Screenshots](#screenshots)
     - [Themes](#themes)
   - [What leaves your machine](#what-leaves-your-machine)
+  - [No server? Standalone version](#no-server-standalone-version)
   - [Quick start](#quick-start)
   - [Connecting Gemini *(required)*](#connecting-gemini-required)
   - [Map and places *(optional)*](#map-and-places-optional)
@@ -146,6 +147,14 @@ Bank statements you import (Excel or PDF) are parsed **in your browser**; only t
 
 > [!WARNING]
 > **Gemini free tier:** on the free tier of the Gemini API, Google may use the content you send to improve its products. If you do not want your receipts used that way, enable billing on your Google AI Studio project. See the [Gemini API terms](https://ai.google.dev/gemini-api/terms).
+
+---
+
+## No server? Standalone version
+
+Don't have a computer or home server to run it on? There is a **standalone version** that runs entirely in your browser and installs on your phone like an app: same interface and features, your data stays on your device, and the bank sync works through a tiny free Cloudflare Worker of your own.
+
+👉 **[Standalone version: setup guide](docs/STANDALONE.md)**
 
 ---
 
@@ -405,7 +414,17 @@ ticket-scanner/
 │       ├── sw.js · pwa.js         Service worker (never caches your data)
 │       └── iconos/                App icons
 │
-├── docs/screenshots/          Images used in this README
+├── standalone/                The no-server version (see docs/STANDALONE.md)
+│   ├── build.js               Builds the static site into standalone/dist
+│   ├── nucleo/                The server code running in a Web Worker + browser shims
+│   ├── web/                   Settings page, bank return page, service worker
+│   └── worker-cloudflare/     Enable Banking relay (Cloudflare Worker)
+│
+├── .github/workflows/pages.yml Publishes the standalone version to GitHub Pages
+│
+├── docs/
+│   ├── STANDALONE.md          Standalone version: setup guide
+│   └── screenshots/           Images used in this README
 │
 ├── scripts/
 │   ├── hash_password.js       npm run hash-password

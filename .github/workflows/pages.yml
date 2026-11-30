@@ -1,0 +1,49 @@
+# Publica la versión sin servidor (standalone/) en GitHub Pages en cada push a
+# main. Activarlo una vez: Settings → Pages → Source: "GitHub Actions".
+name: Standalone (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'standalone/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Las dependencias del servidor (solo para empaquetar @google/genai);
+      # sin compilar better-sqlite3, que en el navegador no se usa.
+      - run: npm ci --ignore-scripts
+      - run: npm ci
+        working-directory: standalone
+      - run: node build.js
+        working-directory: standalone
+        env:
+          BASE: /${{ github.event.repository.name }}/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: standalone/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

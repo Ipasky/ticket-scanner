@@ -54,3 +54,5 @@ tiquets_plan.md
 folder_struct.txt
 repomix.config.json
 referencia_estetica/
+# Versión sin servidor: lo que genera standalone/build.js
+standalone/dist/

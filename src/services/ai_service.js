@@ -618,7 +618,7 @@ function codigoDeRed(error) {
         const codigo = e.code || '';
         if (/^UND_ERR_|^ECONNRESET$|^ECONNREFUSED$|^ETIMEDOUT$|^ENOTFOUND$|^EAI_AGAIN$|^EPIPE$/.test(codigo)) return codigo;
     }
-    if (error && error.name === 'TypeError' && /fetch failed/i.test(error.message || '')) return 'FETCH_FAILED';
+    if (error && error.name === 'TypeError' && /fetch failed|failed to fetch|networkerror|load failed/i.test(error.message || '')) return 'FETCH_FAILED';
     return null;
 }
 

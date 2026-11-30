@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volviendo del banco…</title>
+<script src="nucleo-cliente.js"></script>
+<style>body{margin:0;display:grid;place-items:center;min-height:100vh;font:15px system-ui,sans-serif;background:#faf9f6;color:#141414}
+@media (prefers-color-scheme: dark){body{background:#151515;color:#f2f2f2}}</style>
+</head>
+<body>
+<p>Conectando con el banco…</p>
+<script>
+// El banco vuelve aquí con ?code=…&state=… (la "Redirect URL" registrada en
+// Enable Banking). El núcleo completa la conexión y se vuelve a la aplicación.
+(async function () {
+  const BASE = window.TICKET_SCANNER_SIN_SERVIDOR.base;
+  try {
+    const r = await fetch('/banco/vuelta' + location.search, { redirect: 'manual' });
+    const destino = r.headers.get('location') || '/?banco=conectado';
+    location.replace(BASE + destino.replace(/^\//, ''));
+  } catch (e) {
+    location.replace(BASE + '?banco=error&mensaje=' + encodeURIComponent(e.message));
+  }
+})();
+</script>
+</body>
+</html>

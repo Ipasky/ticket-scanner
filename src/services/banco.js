@@ -28,7 +28,9 @@ const Database = require('better-sqlite3');
 const analisis = require('./banco_analisis');
 const { categoriaPorRegla } = require('./reglas_categoria');
 
-const API = 'https://api.enablebanking.com';
+// La versión sin servidor (standalone/) no puede llamar a Enable Banking desde el
+// navegador (CORS): pasa por un reenviador propio, que se configura aquí.
+const API = String(process.env.BANCO_API_URL || 'https://api.enablebanking.com').trim().replace(/\/+$/, '');
 const CADA_MS = 6 * 3600 * 1000;
 const TIMEOUT_MS = 30_000;
 // Primera descarga: 89 días, lo que todos los bancos dan por PSD2. Lo anterior,
@@ -221,6 +223,23 @@ function crearJwt(appId, clavePem, ahora = Math.floor(Date.now() / 1000)) {
     return `${cabecera}.${cuerpo}.${b64url(firma)}`;
 }
 
+/**
+ * Igual que crearJwt, pero también en el navegador (versión sin servidor), donde
+ * no hay crypto.sign síncrono y se firma con WebCrypto. En Node usa crearJwt.
+ */
+async function crearJwtAsync(appId, clavePem, ahora = Math.floor(Date.now() / 1000)) {
+    if (typeof crypto.sign === 'function') return crearJwt(appId, clavePem, ahora);
+    const subtle = globalThis.crypto.subtle;
+    const der = Buffer.from(String(clavePem).replace(/-----[^-]+-----/g, '').replace(/\s+/g, ''), 'base64');
+    const clave = await subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+    const cabecera = b64url(JSON.stringify({ typ: 'JWT', alg: 'RS256', kid: appId }));
+    const cuerpo = b64url(JSON.stringify({
+        iss: 'enablebanking.com', aud: 'api.enablebanking.com', iat: ahora, exp: ahora + 3600
+    }));
+    const firma = await subtle.sign('RSASSA-PKCS1-v1_5', clave, Buffer.from(`${cabecera}.${cuerpo}`));
+    return `${cabecera}.${cuerpo}.${b64url(new Uint8Array(firma))}`;
+}
+
 // --- MOVIMIENTOS ------------------------------------------------------------------
 
 /** Importe "12.34" + indicador -> céntimos con signo (negativo = cargo). */
@@ -346,7 +365,20 @@ function crearBanco({ config = leerConfiguracion(), db = null, ticketsDb = null,
     let base = db;
     const conectar = () => (base ||= abrirBase());
     let clavePem = null;
-    const estadosPendientes = new Map();     // state -> creado (anti-CSRF del retorno)
+    // state -> creado (anti-CSRF del retorno). En la base y no en memoria: en la
+    // versión sin servidor la página (y con ella todo) se cierra al ir al banco.
+    const estadosPendientes = {
+        set(state, creado) {
+            conectar().prepare('INSERT OR REPLACE INTO estado_sync (clave, valor) VALUES (?, ?)').run(`auth_state:${state}`, String(creado));
+        },
+        get(state) {
+            const r = conectar().prepare('SELECT valor FROM estado_sync WHERE clave = ?').get(`auth_state:${state}`);
+            return r ? Number(r.valor) : undefined;
+        },
+        delete(state) {
+            conectar().prepare('DELETE FROM estado_sync WHERE clave = ?').run(`auth_state:${state}`);
+        }
+    };
     let sincronizando = false;
     let ultimoError = null;
 
@@ -364,7 +396,7 @@ function crearBanco({ config = leerConfiguracion(), db = null, ticketsDb = null,
         const url = new URL(API + ruta);
         for (const [k, v] of Object.entries(consulta || {})) if (v != null) url.searchParams.set(k, v);
         const cabeceras = {
-            Authorization: `Bearer ${crearJwt(config.appId, clavePem)}`,
+            Authorization: `Bearer ${await crearJwtAsync(config.appId, clavePem)}`,
             Accept: 'application/json'
         };
         if (cuerpo) cabeceras['Content-Type'] = 'application/json';

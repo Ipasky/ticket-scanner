@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba: APIs desde el navegador</title>
+<style>
+  :root { --bg:#faf9f6; --fg:#111; --mut:#666; --ok:#0a7a2f; --ko:#b3121b; --av:#a86b00; --borde:#ccc; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151515; --fg:#eee; --mut:#999; --borde:#444; --ok:#3fd16b; --ko:#ff5a62; --av:#ffb020; } }
+  body { background:var(--bg); color:var(--fg); font:15px/1.45 system-ui, sans-serif; margin:0; padding:16px; }
+  main { max-width:720px; margin:auto; }
+  h1 { font-size:1.3rem; } h2 { font-size:1.05rem; margin:1.6rem 0 .4rem; }
+  label { display:block; font-size:.85rem; color:var(--mut); margin-top:.6rem; }
+  input, textarea { width:100%; box-sizing:border-box; padding:.5rem; border:1px solid var(--borde); border-radius:6px; background:transparent; color:inherit; font:inherit; }
+  textarea { height:6rem; font-family:monospace; font-size:.75rem; }
+  button { margin-top:.7rem; padding:.5rem .9rem; border:1px solid var(--fg); background:var(--fg); color:var(--bg); border-radius:6px; cursor:pointer; }
+  pre { white-space:pre-wrap; word-break:break-word; font-size:.8rem; border-left:3px solid var(--borde); padding:.3rem .6rem; min-height:1.2rem; }
+  .ok { color:var(--ok); } .ko { color:var(--ko); } .av { color:var(--av); }
+  p.nota { color:var(--mut); font-size:.85rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>¿Funcionan las APIs llamadas directamente desde el navegador?</h1>
+<p class="nota">Las claves solo se usan en memoria para estas peticiones: no se guardan ni se envían a ningún otro sitio. Al cerrar la pestaña desaparecen. Ábrela desde <code>http://localhost</code>, no con doble clic: la firma del banco necesita un contexto seguro.</p>
+<p class="nota">Origen de esta página: <b id="origen"></b></p>
+
+<h2>1 · Gemini</h2>
+<label>Clave de Gemini</label><input id="gKey" type="password" autocomplete="off">
+<label>Modelo</label><input id="gModelo" value="gemini-2.5-flash-lite">
+<button id="gProbar">Probar Gemini</button>
+<pre id="gRes"></pre>
+
+<h2>2 · Google Places (opcional)</h2>
+<label>Clave de Places (API New)</label><input id="pKey" type="password" autocomplete="off">
+<button id="pProbar">Probar Places</button>
+<pre id="pRes"></pre>
+
+<h2>3 · Enable Banking (a través del Worker)</h2>
+<label>URL del Worker de Cloudflare (vacía = directo, que el navegador bloquea)</label><input id="bBase" placeholder="https://ticket-scanner-banco.xxx.workers.dev">
+<label>Application ID</label><input id="bApp" autocomplete="off">
+<label>Clave privada (.pem, la que empieza por <code>-----BEGIN PRIVATE KEY-----</code>)</label>
+<textarea id="bPem" spellcheck="false"></textarea>
+<button id="bProbar">Probar lectura (GET /application y /aspsps)</button>
+<pre id="bRes"></pre>
+
+<h2>4 · Autorización real con el banco (opcional)</h2>
+<p class="nota">Crea una autorización de solo lectura, igual que al conectar el banco en la app. Al volver, la página la usa para leer cuántas cuentas y movimientos ve (solo cifras, no datos) y luego puedes borrarla. Para poder volver, la clave se guarda en <code>sessionStorage</code> de esta pestaña solo durante el salto al banco y se borra al volver.</p>
+<label>Banco</label><input id="bBanco" value="Santander">
+<label>URL de vuelta registrada en tu aplicación de Enable Banking</label><input id="bRedir" placeholder="http://localhost:8080/prueba-movil.html  o  https://…workers.dev/vuelta">
+<button id="bAuth">Pedir autorización y abrir el banco</button>
+<pre id="bAuthRes"></pre>
+<button id="bBorrar" hidden>Borrar esta autorización de prueba</button>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+$('origen').textContent = location.origin + (window.isSecureContext ? ' (contexto seguro)' : ' (NO es contexto seguro)');
+
+function pintar(el, clase, texto) { el.className = clase; el.textContent = texto; }
+
+/**
+ * Hace la petición y distingue "bloqueado por CORS" de "sin red":
+ * si la petición normal falla pero una no-cors sí llega, el servidor existe
+ * y lo que bloquea es la política CORS.
+ */
+async function probar(url, opciones) {
+  try {
+    const r = await fetch(url, opciones);
+    let cuerpo = '';
+    try { cuerpo = await r.text(); } catch (_) {}
+    return { cors: true, status: r.status, cuerpo };
+  } catch (e) {
+    try { await fetch(url, { mode: 'no-cors' }); return { cors: false, alcanzable: true, error: String(e) }; }
+    catch (e2) { return { cors: false, alcanzable: false, error: String(e2) }; }
+  }
+}
+
+function informe(el, r, que) {
+  if (!r.cors) {
+    if (r.alcanzable) pintar(el, 'ko', `✗ ${que}: el servidor responde pero BLOQUEA las llamadas desde el navegador (CORS).\n${r.error}`);
+    else pintar(el, 'ko', `✗ ${que}: no se ha podido conectar (red o bloqueador).\n${r.error}`);
+    return false;
+  }
+  const corto = r.cuerpo.length > 600 ? r.cuerpo.slice(0, 600) + '…' : r.cuerpo;
+  if (r.status >= 200 && r.status < 300) pintar(el, 'ok', `✓ ${que}: funciona desde el navegador (HTTP ${r.status}).\n${corto}`);
+  else pintar(el, 'av', `◐ ${que}: CORS permitido (la llamada llega), pero el servidor responde HTTP ${r.status}. Suele ser clave, permiso o parámetro.\n${corto}`);
+  return true;
+}
+
+// --- Gemini ---------------------------------------------------------------
+$('gProbar').onclick = async () => {
+  const el = $('gRes'); pintar(el, '', 'Probando…');
+  const clave = $('gKey').value.trim(), modelo = $('gModelo').value.trim();
+  if (!clave) return pintar(el, 'av', 'Falta la clave.');
+  const r = await probar(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave },
+    body: JSON.stringify({ contents: [{ parts: [{ text: 'Responde solo con la palabra: hola' }] }] })
+  });
+  informe(el, r, 'Gemini');
+};
+
+// --- Places ---------------------------------------------------------------
+$('pProbar').onclick = async () => {
+  const el = $('pRes'); pintar(el, '', 'Probando…');
+  const clave = $('pKey').value.trim();
+  if (!clave) return pintar(el, 'av', 'Falta la clave.');
+  const r = await probar('https://places.googleapis.com/v1/places:searchText', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': clave, 'X-Goog-FieldMask': 'places.displayName,places.formattedAddress' },
+    body: JSON.stringify({ textQuery: 'Mercadona Terrassa', languageCode: 'es' })
+  });
+  informe(el, r, 'Places');
+};
+
+// --- Enable Banking: JWT RS256 firmado con WebCrypto -------------------------
+const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const textoB64url = (t) => b64url(new TextEncoder().encode(t));
+
+async function crearJwt(appId, pem) {
+  if (/BEGIN RSA PRIVATE KEY/.test(pem)) throw new Error('La clave está en formato PKCS#1; hace falta PKCS#8 ("BEGIN PRIVATE KEY").');
+  const base64 = pem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  const der = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+  const clave = await crypto.subtle.importKey('pkcs8', der.buffer, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const ahora = Math.floor(Date.now() / 1000);
+  const cab = textoB64url(JSON.stringify({ typ: 'JWT', alg: 'RS256', kid: appId }));
+  const cue = textoB64url(JSON.stringify({ iss: 'enablebanking.com', aud: 'api.enablebanking.com', iat: ahora, exp: ahora + 3600 }));
+  const firma = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', clave, new TextEncoder().encode(`${cab}.${cue}`));
+  return `${cab}.${cue}.${b64url(firma)}`;
+}
+
+async function jwtDeFormulario(el) {
+  const app = $('bApp').value.trim(), pem = $('bPem').value.trim();
+  if (!app || !pem) { pintar(el, 'av', 'Faltan el Application ID o la clave.'); return null; }
+  if (!window.isSecureContext) { pintar(el, 'ko', 'Esta página no está en un contexto seguro: ábrela desde http://localhost.'); return null; }
+  try { return await crearJwt(app, pem); }
+  catch (e) { pintar(el, 'ko', '✗ No se ha podido firmar el JWT en el navegador: ' + e.message); return null; }
+}
+
+const base = () => ($('bBase').value.trim().replace(/\/$/, '') || 'https://api.enablebanking.com');
+const cabeceras = (jwt, json) => Object.assign({ Authorization: `Bearer ${jwt}`, Accept: 'application/json' }, json ? { 'Content-Type': 'application/json' } : {});
+
+$('bProbar').onclick = async () => {
+  const el = $('bRes'); pintar(el, '', 'Firmando y probando…');
+  const jwt = await jwtDeFormulario(el); if (!jwt) return;
+  const r1 = await probar(base() + '/application', { headers: cabeceras(jwt) });
+  if (!informe(el, r1, 'GET /application')) return;
+  const t1 = el.textContent;
+  const r2 = await probar(base() + '/aspsps?country=ES', { headers: cabeceras(jwt) });
+  informe(el, r2, 'GET /aspsps');
+  el.textContent = t1 + '\n\n' + el.textContent;
+};
+
+async function llamar(jwt, metodo, ruta, cuerpo) {
+  const r = await fetch(base() + ruta, { method: metodo, headers: cabeceras(jwt, !!cuerpo), body: cuerpo ? JSON.stringify(cuerpo) : undefined });
+  const t = await r.text(); let d = null; try { d = t ? JSON.parse(t) : null; } catch (_) { d = { texto: t }; }
+  if (!r.ok) throw new Error(`${metodo} ${ruta} → HTTP ${r.status}: ${(d && (d.message || d.detail || d.error)) || t.slice(0, 300)}`);
+  return d;
+}
+
+$('bAuth').onclick = async () => {
+  const el = $('bAuthRes'); pintar(el, '', 'Pidiendo autorización…');
+  const jwt = await jwtDeFormulario(el); if (!jwt) return;
+  const redir = $('bRedir').value.trim();
+  if (!redir) return pintar(el, 'av', 'Falta la URL de vuelta.');
+  try {
+    const { aspsps = [] } = await llamar(jwt, 'GET', '/aspsps?country=ES');
+    const q = $('bBanco').value.trim().toLowerCase();
+    const banco = aspsps.find(a => a.name.toLowerCase() === q) || aspsps.find(a => a.name.toLowerCase().includes(q));
+    if (!banco) return pintar(el, 'ko', 'No encuentro ese banco en la lista de ES.');
+    const state = crypto.randomUUID();
+    const r = await llamar(jwt, 'POST', '/auth', {
+      access: { valid_until: new Date(Date.now() + 24 * 3600 * 1000).toISOString() },
+      aspsp: { name: banco.name, country: 'ES' }, state, redirect_url: redir, psu_type: 'personal'
+    });
+    sessionStorage.setItem('prueba-eb', JSON.stringify({ app: $('bApp').value.trim(), pem: $('bPem').value.trim(), base: $('bBase').value.trim(), state }));
+    pintar(el, 'ok', `✓ POST /auth funciona. Abriendo ${banco.name}…`);
+    setTimeout(() => { location.href = r.url; }, 800);
+  } catch (e) { pintar(el, 'ko', '✗ ' + e.message); }
+};
+
+// Vuelta del banco: ?code=…&state=…
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const guardado = sessionStorage.getItem('prueba-eb');
+  if (!guardado || !(q.get('code') || q.get('error'))) return;
+  sessionStorage.removeItem('prueba-eb');
+  const g = JSON.parse(guardado);
+  $('bApp').value = g.app; $('bPem').value = g.pem; $('bBase').value = g.base;
+  history.replaceState(null, '', location.pathname);
+  const el = $('bAuthRes'); el.scrollIntoView();
+  if (q.get('error')) return pintar(el, 'ko', `✗ El banco ha vuelto con error: ${q.get('error')} ${q.get('error_description') || ''}`);
+  if (q.get('state') !== g.state) return pintar(el, 'ko', '✗ El state no coincide.');
+  pintar(el, '', 'Volviendo del banco: creando la sesión…');
+  let jwt; try { jwt = await crearJwt(g.app, g.pem); } catch (e) { return pintar(el, 'ko', '✗ ' + e.message); }
+  const lineas = [];
+  try {
+    const s = await llamar(jwt, 'POST', '/sessions', { code: q.get('code') });
+    lineas.push(`✓ POST /sessions: sesión creada con ${(s.accounts || []).length} cuenta(s).`);
+    const desde = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    for (const c of s.accounts || []) {
+      try {
+        const b = await llamar(jwt, 'GET', `/accounts/${c.uid}/balances`);
+        const t = await llamar(jwt, 'GET', `/accounts/${c.uid}/transactions?date_from=${desde}`);
+        lineas.push(`✓ Cuenta ${lineas.length}: ${(b.balances || []).length} saldo(s), ${(t.transactions || []).length} movimiento(s) en 30 días.`);
+      } catch (e) { lineas.push('✗ ' + e.message); }
+    }
+    pintar(el, lineas.some(l => l.startsWith('✗')) ? 'av' : 'ok', lineas.join('\n'));
+    const borrar = $('bBorrar'); borrar.hidden = false;
+    borrar.onclick = async () => {
+      try { await llamar(await crearJwt(g.app, g.pem), 'DELETE', `/sessions/${s.session_id}`); el.textContent += '\n✓ Autorización de prueba borrada.'; borrar.hidden = true; }
+      catch (e) { el.textContent += '\n✗ ' + e.message; }
+    };
+  } catch (e) { lineas.push('✗ ' + e.message); pintar(el, 'ko', lineas.join('\n')); }
+})();
+</script>
+</body>
+</html>

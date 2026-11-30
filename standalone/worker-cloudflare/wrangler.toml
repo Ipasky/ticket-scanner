@@ -1,0 +1,10 @@
+# Solo hace falta si se despliega con la línea de comandos (npx wrangler deploy).
+# Desde el panel web de Cloudflare basta con pegar worker.js.
+name = "ticket-scanner-banco"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Cámbialo por el origen de tu app (sin barra final). Varios, separados por comas.
+ORIGENES_PERMITIDOS = "https://ipasky.github.io,http://localhost:8080"
+# APP_URL = "https://ipasky.github.io/ticket-scanner/"

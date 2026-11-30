@@ -1,0 +1,16 @@
+{
+  "name": "ticket-scanner-standalone",
+  "private": true,
+  "description": "Build of the serverless (in-browser) version of ticket-scanner.",
+  "scripts": {
+    "build": "node build.js"
+  },
+  "devDependencies": {
+    "@noble/hashes": "1.8.0",
+    "@sqlite.org/sqlite-wasm": "3.50.4-build1",
+    "buffer": "6.0.3",
+    "esbuild": "0.25.10",
+    "fflate": "0.8.2",
+    "path-browserify": "1.0.1"
+  }
+}

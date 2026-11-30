@@ -15,3 +15,5 @@ referencia_estetica
 *.md
 repomix*
 folder_struct.txt
+standalone
+.github

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ajustes · Tiquets</title>
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<script src="nucleo-cliente.js"></script>
+<style>
+  :root { --bg:#faf9f6; --fg:#141414; --mut:#666; --borde:#d8d6d0; --caja:#fff; --ok:#0a7a2f; --ko:#b3121b; --acento:#141414; --sobre-acento:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151515; --fg:#f2f2f2; --mut:#9a9a9a; --borde:#333; --caja:#1d1d1d; --ok:#3fd16b; --ko:#ff5a62; --acento:#f2f2f2; --sobre-acento:#151515; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:680px; margin:0 auto; padding:20px 16px 64px; }
+  h1 { font-size:1.4rem; margin:.2rem 0 .3rem; } h2 { font-size:1.05rem; margin:0 0 .2rem; }
+  .sub { color:var(--mut); margin:0 0 1.2rem; font-size:.92rem; }
+  section { background:var(--caja); border:1px solid var(--borde); border-radius:10px; padding:16px; margin:14px 0; }
+  label { display:block; font-size:.85rem; color:var(--mut); margin:.8rem 0 .25rem; }
+  input, textarea { width:100%; padding:.55rem .6rem; border:1px solid var(--borde); border-radius:7px; background:transparent; color:inherit; font:inherit; }
+  textarea { min-height:6rem; font:12px/1.4 ui-monospace, monospace; }
+  .ayuda { font-size:.82rem; color:var(--mut); margin:.3rem 0 0; }
+  .ayuda a { color:inherit; }
+  .estado { font-size:.78rem; margin-left:.4rem; }
+  .si { color:var(--ok); } .no { color:var(--mut); }
+  .fila { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+  button, .boton { appearance:none; border:1px solid var(--acento); background:var(--acento); color:var(--sobre-acento); padding:.55rem 1rem;
+    border-radius:7px; font:inherit; cursor:pointer; text-decoration:none; display:inline-block; }
+  button.sec, .boton.sec { background:transparent; color:var(--fg); border-color:var(--borde); }
+  code { font:12px ui-monospace, monospace; background:rgba(127,127,127,.14); padding:.1rem .3rem; border-radius:4px; word-break:break-all; }
+  #aviso { min-height:1.4rem; font-size:.9rem; margin:.6rem 0 0; }
+  .aviso-primera { border-color:var(--acento); }
+  details summary { cursor:pointer; color:var(--mut); font-size:.88rem; margin-top:.6rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ajustes</h1>
+  <p class="sub">Versión sin servidor: todo (tiquets, fotos, banco y estas claves) se guarda solo en este navegador. Nada pasa por ningún servidor nuestro.</p>
+
+  <section id="primera" class="aviso-primera" hidden>
+    <h2>Bienvenido</h2>
+    <p class="ayuda" style="font-size:.92rem">Para empezar solo hace falta la clave de Gemini (gratuita). El resto es opcional y se puede añadir más tarde.</p>
+  </section>
+
+  <form id="form">
+    <section>
+      <h2>Gemini <span class="estado" data-estado="gemini_clave"></span></h2>
+      <label for="gemini_clave">Clave de la API de Gemini</label>
+      <input id="gemini_clave" type="password" autocomplete="off" placeholder="Pegar para cambiarla">
+      <p class="ayuda">Créala gratis en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio → Get API key</a>. En el plan gratuito Google puede usar lo que se envía para mejorar sus modelos.</p>
+      <label for="gemini_modelos">Modelos, del preferido al de respaldo (separados por comas)</label>
+      <input id="gemini_modelos" list="listaModelos" autocomplete="off">
+      <datalist id="listaModelos"></datalist>
+      <div class="fila"><button type="button" class="sec" id="cargarModelos">Ver modelos disponibles con mi clave</button></div>
+      <p class="ayuda" id="modelosDisponibles"></p>
+    </section>
+
+    <section>
+      <h2>Google Maps y Places <span class="estado" data-estado="places_clave"></span></h2>
+      <p class="ayuda">Opcional: verificar establecimientos y ver el mapa. Sin esto todo lo demás funciona.</p>
+      <label for="places_clave">Clave de Places API (New)</label>
+      <input id="places_clave" type="password" autocomplete="off" placeholder="Pegar para cambiarla">
+      <label for="maps_clave">Clave de Maps JavaScript API <span class="estado" data-estado="maps_clave"></span></label>
+      <input id="maps_clave" type="password" autocomplete="off" placeholder="Pegar para cambiarla">
+      <label for="maps_map_id">Map ID (opcional)</label>
+      <input id="maps_map_id" autocomplete="off">
+      <p class="ayuda">En <a href="https://console.cloud.google.com/google/maps-apis" target="_blank" rel="noopener">Google Cloud</a>. Restringe la de Maps a esta web (<code id="origenMaps"></code>).</p>
+    </section>
+
+    <section>
+      <h2>Banco (Enable Banking) <span class="estado" data-estado="eb_pem"></span></h2>
+      <p class="ayuda">Opcional: leer los movimientos de tu cuenta en tiempo real (solo lectura).</p>
+      <label for="eb_worker">URL de tu reenviador de Cloudflare</label>
+      <input id="eb_worker" autocomplete="off" placeholder="https://ticket-scanner-banco.tu-cuenta.workers.dev">
+      <label for="eb_app_id">Application ID</label>
+      <input id="eb_app_id" autocomplete="off">
+      <label for="eb_pem">Clave privada (.pem)</label>
+      <textarea id="eb_pem" spellcheck="false" placeholder="-----BEGIN PRIVATE KEY-----  (pegar para cambiarla)"></textarea>
+      <label for="eb_banco">Banco</label>
+      <input id="eb_banco" autocomplete="off">
+      <details>
+        <summary>Qué registrar en Enable Banking y en Cloudflare</summary>
+        <p class="ayuda">URL de vuelta (Redirect URL) en tu aplicación de Enable Banking:<br><code id="urlVuelta"></code></p>
+        <p class="ayuda">Variable <code>ORIGENES_PERMITIDOS</code> del reenviador:<br><code id="origen"></code></p>
+      </details>
+      <div class="fila"><button type="button" class="sec" id="quitarBanco">Quitar los datos del banco</button></div>
+    </section>
+
+    <div class="fila">
+      <button type="submit">Guardar y volver a la aplicación</button>
+      <a class="boton sec" id="volver">Volver sin guardar</a>
+    </div>
+    <p id="aviso" role="status"></p>
+  </form>
+
+  <section>
+    <h2>Copia de seguridad</h2>
+    <p class="ayuda">Los datos solo están en este navegador: si se borran los datos del navegador o se pierde el móvil, se pierden. Descarga una copia de vez en cuando. La copia lleva tiquets, fotos y banco, pero <b>no</b> las claves de esta pantalla.</p>
+    <div class="fila">
+      <a class="boton" id="descargar">Descargar copia</a>
+      <button type="button" class="sec" id="restaurar">Restaurar una copia…</button>
+      <input type="file" id="ficheroCopia" accept=".zip,application/zip" hidden>
+    </div>
+    <p class="ayuda" id="uso"></p>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const SS = window.TICKET_SCANNER_SIN_SERVIDOR;
+  const BASE = SS.base;
+  const CAMPOS = ['gemini_clave', 'gemini_modelos', 'places_clave', 'maps_clave', 'maps_map_id', 'eb_worker', 'eb_app_id', 'eb_pem', 'eb_banco'];
+  const SECRETOS = ['gemini_clave', 'places_clave', 'maps_clave', 'eb_pem'];
+  const aviso = (t, mal) => { $('aviso').textContent = t; $('aviso').style.color = mal ? 'var(--ko)' : ''; };
+
+  $('volver').href = BASE;
+  $('urlVuelta').textContent = location.origin + BASE + 'vuelta.html';
+  $('origen').textContent = location.origin;
+  $('origenMaps').textContent = location.origin + BASE + '*';
+  if (new URLSearchParams(location.search).has('primera')) $('primera').hidden = false;
+
+  async function cargar() {
+    const r = await fetch('/api/standalone/ajustes');
+    const d = await r.json();
+    for (const c of CAMPOS) {
+      if (!SECRETOS.includes(c)) $(c).value = d.valores[c] || '';
+    }
+    document.querySelectorAll('[data-estado]').forEach((el) => {
+      const si = d.definidos[el.dataset.estado];
+      el.textContent = si ? '· configurado' : '· sin configurar';
+      el.className = 'estado ' + (si ? 'si' : 'no');
+    });
+    $('uso').textContent = d.bytes_archivos ? `Fotos y documentos guardados: ${(d.bytes_archivos / 1048576).toFixed(1)} MB.` : '';
+    return d;
+  }
+
+  $('form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const valores = {};
+    for (const c of CAMPOS) valores[c] = $(c).value;
+    if (valores.eb_pem && !/BEGIN PRIVATE KEY/.test(valores.eb_pem)) {
+      return aviso('La clave privada tiene que empezar por -----BEGIN PRIVATE KEY-----.', true);
+    }
+    const r = await fetch('/api/standalone/ajustes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ valores }) });
+    if (!r.ok) return aviso('No se han podido guardar los ajustes.', true);
+    const d = await r.json();
+    if (!d.configurado) return aviso('Guardado. Falta la clave de Gemini para poder escanear.', true);
+    location.href = BASE;
+  });
+
+  $('quitarBanco').addEventListener('click', async () => {
+    if (!confirm('¿Quitar la clave y los datos de conexión del banco de este navegador? Los movimientos ya descargados se quedan.')) return;
+    await fetch('/api/standalone/ajustes', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ borrar: ['eb_pem', 'eb_app_id', 'eb_worker'] }) });
+    location.reload();
+  });
+
+  $('cargarModelos').addEventListener('click', async () => {
+    const clave = $('gemini_clave').value.trim();
+    const salida = $('modelosDisponibles');
+    if (!clave) { salida.textContent = 'Pega primero la clave arriba (solo se usa para esta consulta).'; return; }
+    salida.textContent = 'Consultando…';
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': clave } });
+      const d = await r.json();
+      if (!r.ok) throw new Error((d.error && d.error.message) || r.status);
+      const nombres = (d.models || [])
+        .filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/.test(m.name) && !/embedding|tts|image|audio|live/.test(m.name))
+        .map(m => m.name.replace(/^models\//, ''));
+      $('listaModelos').innerHTML = nombres.map(n => `<option value="${n}">`).join('');
+      salida.textContent = 'Disponibles: ' + nombres.join(', ');
+    } catch (e) { salida.textContent = 'No se ha podido consultar: ' + e.message; }
+  });
+
+  $('descargar').addEventListener('click', async (ev) => {
+    ev.preventDefault();
+    const r = await fetch('/api/standalone/copia');
+    if (!r.ok) return aviso('No se ha podido preparar la copia.', true);
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement('a');
+    a.href = url; a.download = `tiquets-copia-${new Date().toISOString().slice(0, 10)}.zip`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  });
+
+  $('restaurar').addEventListener('click', () => $('ficheroCopia').click());
+  $('ficheroCopia').addEventListener('change', async () => {
+    const f = $('ficheroCopia').files[0];
+    if (!f) return;
+    if (!confirm('Restaurar sustituye TODOS los tiquets, fotos y movimientos de este navegador por los de la copia. ¿Seguir?')) return;
+    const datos = new FormData(); datos.append('copia', f);
+    const r = await fetch('/api/standalone/copia', { method: 'POST', body: datos });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return aviso(d.error || 'No se ha podido restaurar.', true);
+    alert('Copia preparada. La aplicación se recarga para aplicarla.');
+    location.href = BASE;
+  });
+
+  SS.listo.then(cargar).catch((e) => aviso(e.message, true));
+})();
+</script>
+</body>
+</html>
